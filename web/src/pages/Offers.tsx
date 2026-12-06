@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Badge, Countdown, Drawer, Empty, ErrorLine, Field, Loading, MoneyInput, NetBar, PlatformTag, StatusBadge } from '../components/ui.tsx';
+import type { CSSProperties } from 'react';
+import { Badge, Countdown, Drawer, Empty, ErrorLine, Field, Icon, Loading, MoneyInput, NetBar, PlatformTag, StatusBadge } from '../components/ui.tsx';
 import { api, useAction, useApi } from '../lib/api.ts';
 import { bpsPct, clockTime, dollars, minutesLabel, signedDollars } from '../lib/format.ts';
 import { useServerNow } from '../lib/live.ts';
@@ -19,22 +20,22 @@ export function Offers({ selectedId }: { selectedId: number | null }) {
       <div className="page-head">
         <div>
           <h1>Offers</h1>
-          <p className="muted">Sorted by what you actually take home, then by how soon they expire.</p>
+          <p>Sorted by what you'd actually take home, then by how soon they expire.</p>
         </div>
         <div className="seg">
           <button className={tab === 'inbox' ? 'on' : ''} onClick={() => setTab('inbox')}>
-            Waiting ({inbox.data?.length ?? 0})
+            Waiting{inbox.data?.length ? ` · ${inbox.data.length}` : ''}
           </button>
           <button className={tab === 'all' ? 'on' : ''} onClick={() => setTab('all')}>
-            All offers
+            All
           </button>
         </div>
       </div>
 
       {tab === 'inbox' && (
-        <div className="card">
+        <div className="list">
           {!inbox.data && <Loading />}
-          {inbox.data?.length === 0 && <Empty>No offers waiting. The simulator page can send some.</Empty>}
+          {inbox.data?.length === 0 && <Empty>No offers waiting. You can send some from the Simulator.</Empty>}
           {inbox.data?.map((o) => (
             <InboxRow key={o.id} o={o} now={now} selected={o.id === selectedId} />
           ))}
@@ -89,34 +90,32 @@ export function Offers({ selectedId }: { selectedId: number | null }) {
 function InboxRow({ o, now, selected }: { o: InboxOffer; now: number; selected: boolean }) {
   const p = o.plan;
   let verdict: { tone: 'good' | 'warn' | 'bad' | 'accent' | 'info'; text: string };
-  if (o.netCents < o.item.floorNetCents) verdict = { tone: 'bad', text: 'Below floor' };
-  else if (o.netCents >= o.item.targetNetCents) verdict = { tone: 'good', text: 'Meets target' };
-  else if (p.eligible) verdict = { tone: 'accent', text: 'Can shop around' };
-  else verdict = { tone: 'warn', text: 'Above floor' };
+  if (o.item.status === 'in_window') verdict = { tone: 'accent', text: 'Window open' };
+  else if (o.netCents < o.item.floorNetCents) verdict = { tone: 'bad', text: 'Below your floor' };
+  else if (o.netCents >= o.item.targetNetCents) verdict = { tone: 'good', text: 'Meets your target' };
+  else if (p.eligible) verdict = { tone: 'accent', text: `Shop it: others must net ${dollars(p.reserveNetCents)} within ${minutesLabel(p.windowMinutes)}` };
+  else verdict = { tone: 'warn', text: 'Above your floor' };
   return (
     <div className={`offer-row ${selected ? 'selected' : ''}`} onClick={() => go(`/offers/${o.id}`)}>
-      <div className="stack tight" style={{ minWidth: 0 }}>
-        <div className="row wrap">
-          <PlatformTag p={o.platform} />
-          <Badge tone={verdict.tone}>{verdict.text}</Badge>
-          {o.item.status === 'in_window' && <Badge tone="accent">window open</Badge>}
-          {o.round > 1 && <Badge>round {o.round}</Badge>}
-        </div>
-        <div className="strong ellipsis">{o.item.title}</div>
+      <div className="stack tight" style={{ minWidth: 0, gap: 3 }}>
+        <div className="title ellipsis">{o.item.title}</div>
         <div className="small muted">
-          {o.buyer} · expires in <Countdown to={o.expiresAt} now={now} />
-          {p.eligible && (
-            <>
-              {' '}
-              · others must net {dollars(p.reserveNetCents)}+ for {minutesLabel(p.windowMinutes)}
-            </>
-          )}
+          <PlatformTag p={o.platform} />
+          <span style={{ margin: '0 6px' }}>·</span>
+          {o.buyer}, expires in <Countdown to={o.expiresAt} now={now} />
+          {o.round > 1 && <>, round {o.round}</>}
+        </div>
+        <div style={{ marginTop: 3 }}>
+          <Badge tone={verdict.tone}>{verdict.text}</Badge>
         </div>
       </div>
       <div className="right">
         <div className="offer-amount">{dollars(o.netCents)}</div>
-        <div className="tiny muted">net of {dollars(o.amountCents)}</div>
+        <div className="tiny faint">from {dollars(o.amountCents)}</div>
       </div>
+      <span className="faint">
+        <Icon name="chevron" size={14} weight={2} />
+      </span>
     </div>
   );
 }
@@ -128,9 +127,10 @@ function OfferDrawer({ id, onClose }: { id: number; onClose: () => void }) {
       onClose={onClose}
       title={
         data ? (
-          <div className="row wrap">
-            <PlatformTag p={data.offer.platform} />
-            <strong>{dollars(data.offer.amountCents)} offer</strong>
+          <div className="row wrap" style={{ gap: 10 }}>
+            <strong style={{ fontSize: 16, letterSpacing: '-0.015em' }}>
+              {dollars(data.offer.amountCents)} offer on <PlatformTag p={data.offer.platform} />
+            </strong>
             <StatusBadge status={data.offer.status} />
           </div>
         ) : (
@@ -153,10 +153,10 @@ function OfferPanel({ d }: { d: OfferDetail }) {
   return (
     <>
       <div>
-        <a href={`#/items/${item.id}`} className="strong" style={{ fontSize: 15 }}>
+        <a href={`#/items/${item.id}`} style={{ color: 'var(--text)', fontSize: 22, fontWeight: 700, letterSpacing: '-0.022em', lineHeight: 1.2, display: 'block' }}>
           {item.title}
         </a>
-        <div className="small muted">
+        <div className="small muted" style={{ marginTop: 4 }}>
           From {offer.buyer}
           {offer.round > 1 ? ` (round ${offer.round})` : ''} · received {clockTime(offer.receivedAt)}
           {pending && (
@@ -168,26 +168,38 @@ function OfferPanel({ d }: { d: OfferDetail }) {
         </div>
       </div>
 
-      <section className="card card-pad stack">
-        <div className="row between">
-          <h3>What you'd take home</h3>
-          <span className="strong num" style={{ fontSize: 20 }}>
-            {dollars(breakdown.netCents)}
-          </span>
+      <section className="card">
+        <div className="card-pad stack" style={{ gap: 16 }}>
+          <div>
+            <div className="small muted">You'd take home</div>
+            <div className="num" style={{ fontSize: 40, fontWeight: 700, letterSpacing: '-0.035em', lineHeight: 1.1, fontFamily: 'var(--font-display)' }}>
+              {dollars(breakdown.netCents)}
+            </div>
+          </div>
+          <NetBar gross={breakdown.grossCents} fees={breakdown.totalFeesCents} shipping={breakdown.shippingSubsidyCents} />
         </div>
-        <NetBar gross={breakdown.grossCents} fees={breakdown.totalFeesCents} shipping={breakdown.shippingSubsidyCents} />
-        <div className="row wrap small">
-          <span className="muted">Floor {dollars(item.floorNetCents)}</span>
-          <span className={breakdown.netCents >= item.floorNetCents ? 'good' : 'bad'}>
-            ({signedDollars(breakdown.netCents - item.floorNetCents)})
-          </span>
-          <span className="muted" style={{ marginLeft: 8 }}>
-            Target {dollars(item.targetNetCents)}
-          </span>
-          <span className={breakdown.netCents >= item.targetNetCents ? 'good' : 'muted'}>({signedDollars(breakdown.netCents - item.targetNetCents)})</span>
-          <span className="muted" style={{ marginLeft: 8 }}>
-            Profit after COGS {dollars(breakdown.netCents - item.cogsCents)}
-          </span>
+        <div style={{ borderTop: '1px solid var(--sep)' }}>
+          <div className="list-row">
+            <span className="label">Your floor</span>
+            <span className="value">{dollars(item.floorNetCents)}</span>
+            <span className={`num small ${breakdown.netCents >= item.floorNetCents ? 'good' : 'bad'}`} style={{ width: 70, textAlign: 'right' }}>
+              {signedDollars(breakdown.netCents - item.floorNetCents)}
+            </span>
+          </div>
+          <div className="list-row">
+            <span className="label">Your target</span>
+            <span className="value">{dollars(item.targetNetCents)}</span>
+            <span className={`num small ${breakdown.netCents >= item.targetNetCents ? 'good' : 'faint'}`} style={{ width: 70, textAlign: 'right' }}>
+              {signedDollars(breakdown.netCents - item.targetNetCents)}
+            </span>
+          </div>
+          <div className="list-row">
+            <span className="label">Profit after cost</span>
+            <span className="value strong" style={{ color: 'var(--text)' }}>
+              {dollars(breakdown.netCents - item.cogsCents)}
+            </span>
+            <span style={{ width: 70 }} />
+          </div>
         </div>
       </section>
 
@@ -215,7 +227,7 @@ function OfferPanel({ d }: { d: OfferDetail }) {
       {d.history.length > 0 && (
         <section className="card">
           <div className="card-head">
-            <h3>Other offers on this item</h3>
+            <h2>Other offers on this item</h2>
           </div>
           <div className="table-wrap">
             <table>
@@ -265,8 +277,8 @@ function ShopItAround({ offer, item }: { offer: Offer; item: Item }) {
   if (!plan) return null;
   if (item.status === 'in_window' && offer.windowId !== null) {
     return (
-      <section className="callout">
-        <strong>This offer is on hold while its window runs.</strong> If another platform beats it, that sale wins. If not, ClearBid accepts this
+      <section className="callout info">
+        <strong>On hold while its window runs.</strong> If another platform beats it, that sale wins. If not, ClearBid accepts this
         offer when the window closes. You can accept it now to end the window early.
       </section>
     );
@@ -284,13 +296,11 @@ function ShopItAround({ offer, item }: { offer: Offer; item: Item }) {
 
   return (
     <section className="card">
-      <div className="card-head">
-        <div>
-          <h3>Shop it around</h3>
-          <div className="small muted">
-            For {minutesLabel(plan.windowMinutes)}, another platform has to net you at least <strong>{dollars(plan.reserveNetCents)}</strong>. If none does, you
-            take this offer.
-          </div>
+      <div className="card-head" style={{ display: 'block' }}>
+        <h2>Shop it around</h2>
+        <div className="small muted" style={{ marginTop: 4 }}>
+          For {minutesLabel(plan.windowMinutes)}, another platform has to net you at least{' '}
+          <strong style={{ color: 'var(--text)' }}>{dollars(plan.reserveNetCents)}</strong>. If none does, you take this offer.
         </div>
       </div>
       <div className="card-body stack">
@@ -303,12 +313,13 @@ function ShopItAround({ offer, item }: { offer: Offer; item: Item }) {
               step={5}
               value={shownMinutes}
               onChange={(e) => setMinutes(Number(e.target.value))}
+              style={{ '--p': `${((shownMinutes - minMin) / Math.max(1, plan.maxWindowMinutes - minMin)) * 100}%` } as CSSProperties}
             />
           </Field>
           <Field label="Bump over this offer" help={`min ${minBump}%`}>
             <div className="row">
               <input
-                style={{ width: 80 }}
+                style={{ width: 90 }}
                 inputMode="decimal"
                 placeholder={(plan.bumpBps / 100).toFixed(1)}
                 value={bumpText}
@@ -327,15 +338,15 @@ function ShopItAround({ offer, item }: { offer: Offer; item: Item }) {
             </div>
           </Field>
         </div>
-        <div className="table-wrap">
+        <div className="table-wrap" style={{ margin: '0 -20px' }}>
           <table>
             <thead>
               <tr>
                 <th>Platform</th>
                 <th className="right">Now</th>
-                <th className="right">Window price</th>
-                <th className="right">Nets</th>
-                <th>What happens</th>
+                <th className="right">During window</th>
+                <th className="right">You keep</th>
+                <th>How</th>
               </tr>
             </thead>
             <tbody>
@@ -348,7 +359,7 @@ function ShopItAround({ offer, item }: { offer: Offer; item: Item }) {
                   <td className="right num muted">{dollars(p.currentCents)}</td>
                   <td className="right num strong">{dollars(p.grossCents)}</td>
                   <td className="right num">{dollars(p.netCents)}</td>
-                  <td className="small muted" style={{ minWidth: 180 }}>
+                  <td className="tiny muted" style={{ minWidth: 120, lineHeight: 1.35 }}>
                     {p.note}
                   </td>
                 </tr>
@@ -359,6 +370,7 @@ function ShopItAround({ offer, item }: { offer: Offer; item: Item }) {
         <ErrorLine error={error} />
         <button
           className="primary big"
+          style={{ width: '100%' }}
           disabled={busy}
           onClick={() =>
             run(() =>
@@ -374,8 +386,8 @@ function ShopItAround({ offer, item }: { offer: Offer; item: Item }) {
         >
           {busy ? 'Opening window…' : `Shop it for ${minutesLabel(shownMinutes)}`}
         </button>
-        <div className="tiny faint">
-          This offer stays on hold, not accepted, until the window closes. Nothing is ever priced below your {dollars(item.floorNetCents)} floor.
+        <div className="tiny faint" style={{ textAlign: 'center' }}>
+          The offer stays on hold until the window closes. Nothing is ever priced below your {dollars(item.floorNetCents)} floor.
         </div>
       </div>
     </section>
@@ -398,7 +410,7 @@ function OfferActions({ offer, item, breakdown }: { offer: Offer; item: Item; br
 
   return (
     <section className="card card-pad stack">
-      <h3>Or decide now</h3>
+      <h2 style={{ fontSize: 17 }}>Or decide now</h2>
       <div className="row wrap">
         <button
           className={plan && !plan.eligible && !belowFloor ? 'primary' : ''}
@@ -406,7 +418,7 @@ function OfferActions({ offer, item, breakdown }: { offer: Offer; item: Item; br
           title={belowFloor ? 'Below your floor' : undefined}
           onClick={() => run(() => api(`/offers/${offer.id}/accept`, { body: {} }))}
         >
-          Accept {dollars(offer.amountCents)} (nets {dollars(breakdown.netCents)})
+          Accept {dollars(offer.amountCents)}
         </button>
         <button className="danger" disabled={busy} onClick={() => run(() => api(`/offers/${offer.id}/decline`, { body: {} }))}>
           Decline

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Badge, Empty, ErrorLine, Field, Loading, MoneyInput, PlatformTag } from '../components/ui.tsx';
+import { Empty, ErrorLine, Field, Loading, MoneyInput, PlatformTag, StatusBadge } from '../components/ui.tsx';
 import { api, useAction, useApi } from '../lib/api.ts';
 import { dollars, duration } from '../lib/format.ts';
 import { useServerNow } from '../lib/live.ts';
@@ -28,7 +28,7 @@ export function Simulator() {
       <div className="page-head">
         <div>
           <h1>Marketplace simulator</h1>
-          <p className="muted">
+          <p>
             Stand-in marketplaces with simulated buyers. ClearBid talks to them through the same adapter interface a real platform uses. Use this to try
             windows, races and failures without real accounts.
           </p>
@@ -116,19 +116,20 @@ export function Simulator() {
                       <td>
                         <PlatformTag p={o.platform} />
                       </td>
-                      <td className="ellipsis" style={{ maxWidth: 260 }}>
-                        {ours?.item.title ?? o.listingId}
+                      <td style={{ maxWidth: 220 }}>
+                        <div className="ellipsis">{ours?.item.title ?? o.listingId}</div>
+                        <div className="tiny faint">
+                          {o.buyer} · expires in {duration(o.expiresAt - now)}
+                        </div>
                       </td>
-                      <td className="num">{dollars(o.amountCents)}</td>
-                      <td className="small">{o.buyer}</td>
+                      <td className="num right">{dollars(o.amountCents)}</td>
                       <td>
-                        <Badge tone={o.status === 'countered' ? 'info' : 'accent'}>{o.status}</Badge>
+                        <StatusBadge status={o.status} />
                       </td>
-                      <td className="small muted nowrap">expires in {duration(o.expiresAt - now)}</td>
                       <td className="right">
                         {ours && o.status === 'pending' && (
-                          <button className="small ghost" onClick={() => act.run(() => api('/sim/withdraw', { body: { offerId: ours.id } }))}>
-                            Buyer withdraws
+                          <button className="small ghost danger" onClick={() => act.run(() => api('/sim/withdraw', { body: { offerId: ours.id } }))}>
+                            Withdraw
                           </button>
                         )}
                       </td>

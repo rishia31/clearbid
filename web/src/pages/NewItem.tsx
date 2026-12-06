@@ -75,16 +75,18 @@ export function NewItem() {
       <div className="page-head">
         <div>
           <h1>New item</h1>
-          <p className="muted">Set your numbers once, in what you take home. ClearBid works out the price on each platform.</p>
+          <p>Set your numbers once, in what you take home. ClearBid works out the price on each platform.</p>
         </div>
       </div>
 
       <section className="card card-pad stack">
         <h2>The item</h2>
         <div className="form-grid">
-          <Field label="Title">
-            <input value={f.title} onChange={set('title')} placeholder="Patagonia Better Sweater, M" style={{ gridColumn: 'span 2' }} />
-          </Field>
+          <div style={{ gridColumn: 'span 2' }}>
+            <Field label="Title">
+              <input value={f.title} onChange={set('title')} placeholder="Patagonia Better Sweater, M" />
+            </Field>
+          </div>
           <Field label="SKU">
             <input value={f.sku} onChange={set('sku')} className="mono" />
           </Field>

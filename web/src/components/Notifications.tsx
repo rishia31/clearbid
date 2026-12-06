@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { AppNotification } from '../../../server/domain/types.ts';
 import { api, useApi } from '../lib/api.ts';
+import { CloseButton, Icon } from './ui.tsx';
 import { ago } from '../lib/format.ts';
 import { onNotification, serverNow } from '../lib/live.ts';
 import { go } from '../lib/router.ts';
@@ -103,18 +104,13 @@ export function Toasts() {
     <div className="toasts" aria-live="polite">
       {toasts.map((n) => (
         <div key={n.id} className={`toast ${TONE[n.kind] ?? ''}`} onClick={() => openTarget(n)} style={{ cursor: 'pointer' }}>
+          <img className="app-icon" src="/icon.svg" alt="" />
+          <div style={{ minWidth: 0 }}>
           <div className="row top between">
             <div className="t-title grow">{n.title}</div>
-            <button
-              className="ghost icon small"
-              aria-label="Dismiss"
-              onClick={(e) => {
-                e.stopPropagation();
-                dismiss(n.id);
-              }}
-            >
-              ✕
-            </button>
+            <span className="t-close" onClick={(e) => e.stopPropagation()}>
+              <CloseButton label="Dismiss" onClick={() => dismiss(n.id)} />
+            </span>
           </div>
           {n.body && <div className="t-body">{n.body}</div>}
           <NotificationActions
@@ -125,6 +121,7 @@ export function Toasts() {
             }}
           />
           {result?.id === n.id && <div className={`tiny ${result.ok ? 'good' : 'bad'}`} style={{ marginTop: 6 }}>{result.text}</div>}
+          </div>
         </div>
       ))}
       {result && !toasts.some((t) => t.id === result.id) && (
@@ -143,7 +140,8 @@ function ResultToast({ text, ok }: { text: string; ok: boolean }) {
   if (!show) return null;
   return (
     <div className={`toast ${ok ? 'good' : 'bad'}`}>
-      <div className="t-title">{text}</div>
+      <img className="app-icon" src="/icon.svg" alt="" />
+      <div className={`t-title ${ok ? '' : 'bad'}`} style={{ alignSelf: 'center' }}>{text}</div>
     </div>
   );
 }
@@ -165,10 +163,7 @@ export function Bell() {
   return (
     <>
       <button className="ghost icon bell" onClick={toggle} aria-label={`Notifications (${unread} unread)`}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-          <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-        </svg>
+        <Icon name="bell" size={20} />
         {unread > 0 && <span className="n">{unread > 99 ? '99+' : unread}</span>}
       </button>
       {open && (
@@ -176,9 +171,9 @@ export function Bell() {
           <div style={{ position: 'fixed', inset: 0, zIndex: 54 }} onClick={() => setOpen(false)} />
           <div className="panel">
             <div className="card-head">
-              <h3>Notifications</h3>
-              <button className="small ghost" onClick={() => api('/notifications/read-all', { body: {} })}>
-                Mark all read
+              <h2>Notifications</h2>
+              <button className="small ghost" disabled={unread === 0} onClick={() => api('/notifications/read-all', { body: {} })}>
+                Mark all as read
               </button>
             </div>
             {(data ?? []).length === 0 && <div className="empty">Nothing yet.</div>}

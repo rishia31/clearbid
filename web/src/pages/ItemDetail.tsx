@@ -229,7 +229,7 @@ export function ItemDetail({ id }: { id: number }) {
           <div className="card-body" style={{ maxHeight: 360, overflowY: 'auto' }}>
             {data.events.map((e) => (
               <div key={e.id} className="feed-item">
-                <span className="tiny faint">{ago(e.ts, now)}</span>
+                <span className="when">{ago(e.ts, now)}</span>
                 <span>{e.message}</span>
               </div>
             ))}
@@ -333,7 +333,7 @@ function ListingRow({ l, editable }: { l: ItemDetailData['listings'][number]; ed
                 Save
               </button>
               <button className="small ghost" onClick={() => setEditing(false)}>
-                ✕
+                Cancel
               </button>
             </div>
             <ErrorLine error={error} />

@@ -13,7 +13,7 @@ export function Activity() {
       <div className="page-head">
         <div>
           <h1>Activity</h1>
-          <p className="muted">What happened, and every call ClearBid made to a marketplace.</p>
+          <p>What happened, and every call ClearBid made to a marketplace.</p>
         </div>
         <div className="seg">
           <button className={tab === 'events' ? 'on' : ''} onClick={() => setTab('events')}>
@@ -29,8 +29,8 @@ export function Activity() {
           {!events.data && <Loading />}
           {events.data?.length === 0 && <Empty>Nothing yet.</Empty>}
           {events.data?.map((e) => (
-            <div key={e.id} className="feed-item" style={{ gridTemplateColumns: '120px 1fr' }}>
-              <span className="tiny faint">{dateTime(e.ts)}</span>
+            <div key={e.id} className="feed-item">
+              <span className="when">{dateTime(e.ts)}</span>
               <span className={e.type === 'double_sell' || e.type === 'error' ? 'bad' : e.type === 'floor_guard_blocked' ? 'warn' : ''}>
                 {e.itemId ? (
                   <a href={`#/items/${e.itemId}`} style={{ color: 'inherit' }}>

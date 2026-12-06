@@ -17,7 +17,7 @@ export function Windows() {
       <div className="page-head">
         <div>
           <h1>Bidding windows</h1>
-          <p className="muted">Each window holds an offer as a reserve price while your other listings try to beat it.</p>
+          <p>Each window holds an offer as a reserve price while your other listings try to beat it.</p>
         </div>
       </div>
 

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Empty, ErrorLine, Loading, Modal, PlatformTag, StatusBadge } from '../components/ui.tsx';
+import { Empty, ErrorLine, Icon, Loading, Modal, PlatformTag, StatusBadge, statusLabel } from '../components/ui.tsx';
 import { api, useAction, useApi } from '../lib/api.ts';
 import { PLATFORMS, PLATFORM_LABEL, dollars } from '../lib/format.ts';
 import { go } from '../lib/router.ts';
@@ -24,25 +24,31 @@ export function Inventory() {
       <div className="page-head">
         <div>
           <h1>Inventory</h1>
-          <p className="muted">One record per item, listed everywhere. Floors and targets are in net payout, after fees.</p>
+          <p>One record per item, listed everywhere. Floors and targets are what you take home, after fees.</p>
         </div>
         <div className="row">
           <button onClick={() => setImporting(true)}>Import CSV</button>
-          <a className="btn primary" href="#/inventory/new" style={{ textDecoration: 'none' }}>
-            + New item
+          <a className="btn primary" href="#/inventory/new">
+            <Icon name="plus" size={16} weight={2.2} />
+            New item
           </a>
         </div>
       </div>
-      <div className="row wrap">
-        <input placeholder="Search title, SKU, brand" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 260 }} />
-        <select value={filter} onChange={(e) => setFilter(e.target.value as (typeof FILTERS)[number])}>
+      <div className="row wrap" style={{ gap: 10 }}>
+        <div className="search" style={{ width: 300, maxWidth: '100%' }}>
+          <Icon name="search" size={16} />
+          <input placeholder="Search" aria-label="Search title, SKU or brand" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: '100%' }} />
+        </div>
+        <select value={filter} onChange={(e) => setFilter(e.target.value as (typeof FILTERS)[number])} aria-label="Filter by status">
           {FILTERS.map((f) => (
             <option key={f} value={f}>
-              {f === 'all' ? 'All statuses' : f.replace('_', ' ')}
+              {f === 'all' ? 'All items' : statusLabel(f)}
             </option>
           ))}
         </select>
-        <span className="small muted">{rows.length} items</span>
+        <span className="small faint" style={{ marginLeft: 'auto' }}>
+          {rows.length} {rows.length === 1 ? 'item' : 'items'}
+        </span>
       </div>
       <div className="card table-wrap">
         {!data && <Loading />}
@@ -53,7 +59,8 @@ export function Inventory() {
               <tr>
                 <th>Item</th>
                 <th>Status</th>
-                <th className="right">Floor / target</th>
+                <th className="right">Floor</th>
+                <th className="right">Target</th>
                 <th>Listed on</th>
                 <th className="right hide-sm">Offers</th>
               </tr>
@@ -62,17 +69,18 @@ export function Inventory() {
               {rows.map((i) => (
                 <tr key={i.id} className="click" onClick={() => go(`/items/${i.id}`)}>
                   <td style={{ maxWidth: 320 }}>
-                    <div className="strong ellipsis">{i.title}</div>
-                    <div className="tiny faint mono">{i.sku}</div>
+                    <div className="strong ellipsis" style={{ letterSpacing: '-0.012em' }}>
+                      {i.title}
+                    </div>
+                    <div className="tiny faint">{i.sku}</div>
                   </td>
                   <td>
                     <StatusBadge status={i.status} />
                   </td>
-                  <td className="right num nowrap">
-                    {dollars(i.floorNetCents)} <span className="faint">/</span> {dollars(i.targetNetCents)}
-                  </td>
+                  <td className="right num nowrap muted">{dollars(i.floorNetCents)}</td>
+                  <td className="right num nowrap">{dollars(i.targetNetCents)}</td>
                   <td>
-                    <div className="row wrap" style={{ gap: 10 }}>
+                    <div className="row wrap" style={{ gap: '4px 14px' }}>
                       {i.listings.map((l) => (
                         <span key={l.id} className="small nowrap" style={{ opacity: l.status === 'active' ? 1 : 0.45 }} title={l.status}>
                           <PlatformTag p={l.platform} /> <span className="num">{dollars(l.listPriceCents)}</span>
@@ -81,7 +89,9 @@ export function Inventory() {
                       {i.listings.length === 0 && <span className="small faint">Not listed</span>}
                     </div>
                   </td>
-                  <td className="right hide-sm">{i.pendingOffers || ''}</td>
+                  <td className="right hide-sm num">
+                    {i.pendingOffers ? <span className="strong" style={{ color: 'var(--accent)' }}>{i.pendingOffers}</span> : <span className="faint">—</span>}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -131,9 +141,9 @@ function ImportModal({ onClose }: { onClose: () => void }) {
         </div>
         <textarea rows={8} value={csv} onChange={(e) => setCsv(e.target.value)} placeholder="sku,title,floor,target,..." />
         <div className="row wrap small">
-          <span className="muted">For rows without a platforms column, list on:</span>
+          <span className="muted" style={{ width: '100%' }}>For rows without a platforms column, list on:</span>
           {PLATFORMS.map((p) => (
-            <label key={p} className="row" style={{ gap: 4 }}>
+            <label key={p} className="row" style={{ gap: 8, marginRight: 12 }}>
               <input
                 type="checkbox"
                 checked={publishTo.includes(p)}

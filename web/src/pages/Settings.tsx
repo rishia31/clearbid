@@ -12,7 +12,7 @@ export function Settings() {
       <div className="page-head">
         <div>
           <h1>Settings</h1>
-          <p className="muted">Window rules, marketplace connections and the fee tables every net number comes from.</p>
+          <p>Window rules, marketplace connections and the fee tables every net number comes from.</p>
         </div>
       </div>
       {data.warnings.map((w) => (
