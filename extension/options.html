@@ -1,0 +1,33 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>ClearBid Bridge</title>
+    <style>
+      body { font: 14px system-ui, sans-serif; width: 340px; margin: 16px; color: #1d1d1b; }
+      h1 { font-size: 16px; margin: 0 0 12px; }
+      label { display: block; margin: 10px 0 4px; font-weight: 600; font-size: 12px; }
+      input[type='text'], input[type='password'] { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; }
+      .row { display: flex; gap: 10px; flex-wrap: wrap; }
+      .row label { font-weight: 400; margin: 0; display: flex; gap: 4px; align-items: center; }
+      button { margin-top: 14px; padding: 7px 14px; border-radius: 6px; border: 0; background: #2f5d50; color: white; cursor: pointer; }
+      #status { margin-top: 12px; font-size: 12px; }
+      .note { color: #6b6b66; font-size: 12px; margin-top: 12px; }
+    </style>
+  </head>
+  <body>
+    <h1>ClearBid Bridge</h1>
+    <label for="serverUrl">Server</label>
+    <input id="serverUrl" type="text" placeholder="ws://localhost:8790" />
+    <label for="token">Bridge token</label>
+    <input id="token" type="password" placeholder="printed by the server at startup" />
+    <label>Handle these marketplaces</label>
+    <div class="row" id="platforms"></div>
+    <button id="save">Save and connect</button>
+    <div id="status"></div>
+    <div class="note">
+      No marketplace actions are built into this version. Jobs from ClearBid are refused with a message, so you can see what it would have done.
+    </div>
+    <script src="options.js" type="module"></script>
+  </body>
+</html>

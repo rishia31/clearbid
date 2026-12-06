@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "ClearBid Bridge",
+  "version": "0.1.0",
+  "description": "Connects your ClearBid server to marketplaces that have no seller API, using your own browser session.",
+  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": ["storage", "alarms"],
+  "host_permissions": ["http://localhost/*", "http://127.0.0.1/*"],
+  "options_page": "options.html",
+  "action": { "default_title": "ClearBid Bridge", "default_popup": "options.html" },
+  "minimum_chrome_version": "116"
+}
