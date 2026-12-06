@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { Badge, Countdown, Drawer, Empty, ErrorLine, Field, Icon, Loading, MoneyInput, NetBar, PlatformTag, StatusBadge } from '../components/ui.tsx';
+import { Badge, Countdown, Drawer, Empty, ErrorLine, Field, Icon, Loading, MoneyInput, NetBar, NumericText, PlatformTag, Segmented, StatusBadge } from '../components/ui.tsx';
 import { api, useAction, useApi } from '../lib/api.ts';
 import { bpsPct, clockTime, dollars, minutesLabel, signedDollars } from '../lib/format.ts';
 import { useServerNow } from '../lib/live.ts';
@@ -22,14 +22,15 @@ export function Offers({ selectedId }: { selectedId: number | null }) {
           <h1>Offers</h1>
           <p>Sorted by what you'd actually take home, then by how soon they expire.</p>
         </div>
-        <div className="seg">
-          <button className={tab === 'inbox' ? 'on' : ''} onClick={() => setTab('inbox')}>
-            Waiting{inbox.data?.length ? ` · ${inbox.data.length}` : ''}
-          </button>
-          <button className={tab === 'all' ? 'on' : ''} onClick={() => setTab('all')}>
-            All
-          </button>
-        </div>
+        <Segmented
+          label="Show"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'inbox', label: `Waiting${inbox.data?.length ? ` · ${inbox.data.length}` : ''}` },
+            { value: 'all', label: 'All' },
+          ]}
+        />
       </div>
 
       {tab === 'inbox' && (
@@ -128,7 +129,7 @@ function OfferDrawer({ id, onClose }: { id: number; onClose: () => void }) {
       title={
         data ? (
           <div className="row wrap" style={{ gap: 10 }}>
-            <strong style={{ fontSize: 16, letterSpacing: '-0.015em' }}>
+            <strong style={{ fontSize: 16, letterSpacing: '-0.01em' }}>
               {dollars(data.offer.amountCents)} offer on <PlatformTag p={data.offer.platform} />
             </strong>
             <StatusBadge status={data.offer.status} />
@@ -153,7 +154,7 @@ function OfferPanel({ d }: { d: OfferDetail }) {
   return (
     <>
       <div>
-        <a href={`#/items/${item.id}`} style={{ color: 'var(--text)', fontSize: 22, fontWeight: 700, letterSpacing: '-0.022em', lineHeight: 1.2, display: 'block' }}>
+        <a href={`#/items/${item.id}`} style={{ color: 'var(--text)', fontSize: 22, fontWeight: 700, letterSpacing: '0.009em', lineHeight: 1.2, display: 'block' }}>
           {item.title}
         </a>
         <div className="small muted" style={{ marginTop: 4 }}>
@@ -172,8 +173,8 @@ function OfferPanel({ d }: { d: OfferDetail }) {
         <div className="card-pad stack" style={{ gap: 16 }}>
           <div>
             <div className="small muted">You'd take home</div>
-            <div className="num" style={{ fontSize: 40, fontWeight: 700, letterSpacing: '-0.035em', lineHeight: 1.1, fontFamily: 'var(--font-display)' }}>
-              {dollars(breakdown.netCents)}
+            <div className="num" style={{ fontSize: 40, fontWeight: 700, letterSpacing: '0.004em', lineHeight: 1.1, fontFamily: 'var(--font-display)' }}>
+              <NumericText value={dollars(breakdown.netCents)} />
             </div>
           </div>
           <NetBar gross={breakdown.grossCents} fees={breakdown.totalFeesCents} shipping={breakdown.shippingSubsidyCents} />
@@ -300,7 +301,9 @@ function ShopItAround({ offer, item }: { offer: Offer; item: Item }) {
         <h2>Shop it around</h2>
         <div className="small muted" style={{ marginTop: 4 }}>
           For {minutesLabel(plan.windowMinutes)}, another platform has to net you at least{' '}
-          <strong style={{ color: 'var(--text)' }}>{dollars(plan.reserveNetCents)}</strong>. If none does, you take this offer.
+          <strong style={{ color: 'var(--text)' }}>
+            <NumericText value={dollars(plan.reserveNetCents)} />
+          </strong>. If none does, you take this offer.
         </div>
       </div>
       <div className="card-body stack">
@@ -329,13 +332,16 @@ function ShopItAround({ offer, item }: { offer: Offer; item: Item }) {
             </div>
           </Field>
           <Field label="Outreach">
-            <div className="seg">
-              {(['private', 'public', 'both'] as const).map((o) => (
-                <button key={o} className={(outreach ?? plan.outreach) === o ? 'on' : ''} onClick={() => setOutreach(o)} type="button">
-                  {o}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              label="Outreach"
+              value={outreach ?? plan.outreach}
+              onChange={setOutreach}
+              options={[
+                { value: 'private', label: 'Private' },
+                { value: 'public', label: 'Public' },
+                { value: 'both', label: 'Both' },
+              ]}
+            />
           </Field>
         </div>
         <div className="table-wrap" style={{ margin: '0 -20px' }}>
@@ -357,8 +363,12 @@ function ShopItAround({ offer, item }: { offer: Offer; item: Item }) {
                     <div className="tiny faint">{p.likers} {p.likers === 1 ? 'liker' : 'likers'}</div>
                   </td>
                   <td className="right num muted">{dollars(p.currentCents)}</td>
-                  <td className="right num strong">{dollars(p.grossCents)}</td>
-                  <td className="right num">{dollars(p.netCents)}</td>
+                  <td className="right num strong">
+                    <NumericText value={dollars(p.grossCents)} />
+                  </td>
+                  <td className="right num">
+                    <NumericText value={dollars(p.netCents)} />
+                  </td>
                   <td className="tiny muted" style={{ minWidth: 120, lineHeight: 1.35 }}>
                     {p.note}
                   </td>

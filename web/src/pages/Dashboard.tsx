@@ -1,4 +1,4 @@
-import { Empty, Icon, Loading, Metric, PlatformTag } from '../components/ui.tsx';
+import { Empty, Icon, Loading, Metric, NumericText, PlatformTag } from '../components/ui.tsx';
 import { WindowCard } from '../components/WindowCard.tsx';
 import { useApi } from '../lib/api.ts';
 import { ago, dollars, pct, signedDollars } from '../lib/format.ts';
@@ -18,7 +18,7 @@ export function Dashboard() {
     <div className="stack loose">
       <div className="page-head" style={{ marginBottom: 0 }}>
         <div>
-          <div className="small strong faint" style={{ textTransform: 'uppercase', letterSpacing: '0.02em' }}>
+          <div className="small strong faint" style={{ textTransform: 'uppercase', letterSpacing: '0.01em' }}>
             {new Date(now).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
           </div>
           <h1 style={{ marginTop: 2 }}>Summary</h1>
@@ -152,7 +152,9 @@ function Row({ label, value, tone, href }: { label: string; value: string; tone?
   const inner = (
     <>
       <span className="label">{label}</span>
-      <span className={`value ${tone ?? ''}`}>{value}</span>
+      <span className={`value ${tone ?? ''}`}>
+        <NumericText value={value} />
+      </span>
       {href && (
         <span className="chev">
           <Icon name="chevron" size={14} weight={2} />

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Empty, Loading, PlatformTag, StatusBadge } from '../components/ui.tsx';
+import { Empty, Loading, PlatformTag, Segmented, StatusBadge } from '../components/ui.tsx';
 import { useApi } from '../lib/api.ts';
 import { dateTime, dollars, humanize } from '../lib/format.ts';
 import type { ActivityEvent, OutboundAction } from '../lib/types.ts';
@@ -15,14 +15,15 @@ export function Activity() {
           <h1>Activity</h1>
           <p>What happened, and every call ClearBid made to a marketplace.</p>
         </div>
-        <div className="seg">
-          <button className={tab === 'events' ? 'on' : ''} onClick={() => setTab('events')}>
-            Timeline
-          </button>
-          <button className={tab === 'actions' ? 'on' : ''} onClick={() => setTab('actions')}>
-            Marketplace calls
-          </button>
-        </div>
+        <Segmented
+          label="View"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'events', label: 'Timeline' },
+            { value: 'actions', label: 'Marketplace calls' },
+          ]}
+        />
       </div>
       {tab === 'events' && (
         <div className="card card-body">

@@ -69,7 +69,7 @@ export function Inventory() {
               {rows.map((i) => (
                 <tr key={i.id} className="click" onClick={() => go(`/items/${i.id}`)}>
                   <td style={{ maxWidth: 320 }}>
-                    <div className="strong ellipsis" style={{ letterSpacing: '-0.012em' }}>
+                    <div className="strong ellipsis" style={{ letterSpacing: '-0.01em' }}>
                       {i.title}
                     </div>
                     <div className="tiny faint">{i.sku}</div>

@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
-import type { ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { PointerEvent as RPointerEvent, ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { useExit } from '../lib/motion.ts';
 import type { Platform } from '../../../server/domain/types.ts';
 import { PLATFORM_LABEL, dollars, duration, parseDollars, toDollarInput } from '../lib/format.ts';
 
@@ -103,15 +105,107 @@ export function Metric({ label, value, hint, tone }: { label: string; value: Rea
   return (
     <div className="metric">
       <div className="label">{label}</div>
-      <div className={`value ${tone ?? ''}`}>{value}</div>
+      <div className={`value ${tone ?? ''}`}>{typeof value === 'string' ? <NumericText value={value} /> : value}</div>
       {hint && <div className="hint">{hint}</div>}
     </div>
   );
 }
 
+const numberIn = (s: string) => Number.parseFloat(s.replace(/[^0-9.-]/g, ''));
+
+/**
+ * Text whose changed characters roll in, like SwiftUI's numericText content transition:
+ * the old glyph slides out and blurs while the new one slides in. Digits move up when
+ * the number grows and down when it shrinks (or always down for countdowns).
+ */
+export function NumericText({ value, countsDown }: { value: string; countsDown?: boolean }) {
+  const memo = useRef({ cur: value, prev: value, gen: 0 });
+  if (memo.current.cur !== value) memo.current = { cur: value, prev: memo.current.cur, gen: memo.current.gen + 1 };
+  const { prev, gen } = memo.current;
+  const a = numberIn(prev);
+  const b = numberIn(value);
+  const down = countsDown ?? (Number.isFinite(a) && Number.isFinite(b) && b < a);
+  const chars = [...value];
+  const old = [...prev];
+  return (
+    <span className="nt" data-dir={down ? 'down' : 'up'}>
+      <span className="sr-only">{value}</span>
+      <span aria-hidden>
+        {chars.map((c, i) => {
+          const fromRight = chars.length - 1 - i;
+          const o = old[old.length - 1 - fromRight];
+          const changed = gen > 0 && o !== c;
+          return (
+            <span key={fromRight} className="nt-slot">
+              {changed && o !== undefined && (
+                <span key={`o${gen}`} className="nt-out">
+                  {o}
+                </span>
+              )}
+              <span key={changed ? `i${gen}` : 's'} className={changed ? 'nt-in' : undefined}>
+                {c}
+              </span>
+            </span>
+          );
+        })}
+      </span>
+    </span>
+  );
+}
+
 export function Countdown({ to, now }: { to: number; now: number }) {
   const left = to - now;
-  return <span className="num">{left > 0 ? duration(left) : 'Closing…'}</span>;
+  return (
+    <span className="num">
+      <NumericText value={left > 0 ? duration(left) : 'Closing…'} countsDown />
+    </span>
+  );
+}
+
+/** iOS segmented control: a raised thumb that springs between segments. */
+export function Segmented<T extends string | number>({
+  options,
+  value,
+  onChange,
+  label,
+}: {
+  options: Array<{ value: T; label: ReactNode }>;
+  value: T;
+  onChange: (v: T) => void;
+  label?: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [thumb, setThumb] = useState<{ x: number; w: number } | null>(null);
+  const [ready, setReady] = useState(false);
+  const idx = options.findIndex((o) => o.value === value);
+
+  const measure = () => {
+    const b = ref.current?.querySelectorAll<HTMLButtonElement>(':scope > button')[idx];
+    const next = b ? { x: b.offsetLeft, w: b.offsetWidth } : null;
+    setThumb((t) => (t?.x === next?.x && t?.w === next?.w ? t : next));
+  };
+  useLayoutEffect(measure);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
+  useEffect(() => {
+    if (thumb && !ready) requestAnimationFrame(() => setReady(true));
+  }, [thumb, ready]);
+
+  return (
+    <div className="seg" role="radiogroup" aria-label={label} ref={ref}>
+      {thumb && <span className={`seg-thumb ${ready ? 'live' : ''}`} style={{ transform: `translateX(${thumb.x}px)`, width: thumb.w }} />}
+      {options.map((o) => (
+        <button key={String(o.value)} type="button" role="radio" aria-checked={o.value === value} className={o.value === value ? 'on' : ''} onClick={() => onChange(o.value)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export function Empty({ children }: { children: ReactNode }) {
@@ -172,41 +266,104 @@ export function CloseButton({ onClick, label = 'Close' }: { onClick: () => void;
   );
 }
 
-export function Drawer({ title, onClose, children }: { title: ReactNode; onClose: () => void; children: ReactNode }) {
+const SHEET_EXIT_MS = 340;
+const phone = () => window.matchMedia('(max-width: 899px)').matches;
+
+/** While a sheet is up on a phone, the page behind it recedes like an iOS card sheet. */
+function usePageRecede(active: boolean) {
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const main = document.querySelector<HTMLElement>('.main');
+    if (!main) return;
+    const top = window.scrollY;
+    main.style.setProperty('--recede-origin', `${top + window.innerHeight / 2}px`);
+    main.style.setProperty('--recede-clip', `inset(${top}px 0 ${Math.max(0, main.offsetHeight - top - window.innerHeight)}px 0 round 12px)`);
+    document.body.classList.add('sheet-clip');
+    return () => document.body.classList.remove('sheet-clip');
+  }, []);
+  useEffect(() => {
+    document.body.classList.toggle('sheet-open', active);
+    return () => document.body.classList.remove('sheet-open');
+  }, [active]);
+}
+
+function useEscape(fn: () => void) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && fn();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-  return (
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <aside className="drawer" role="dialog" aria-modal="true">
-        <div className="drawer-head">
+  }, [fn]);
+}
+
+export function Drawer({ title, onClose, children }: { title: ReactNode; onClose: () => void; children: ReactNode }) {
+  const { closing, close } = useExit(onClose, SHEET_EXIT_MS);
+  const sheet = useRef<HTMLElement>(null);
+  const drag = useRef<{ y0: number; y: number; t: number; v: number } | null>(null);
+  useEscape(close);
+  usePageRecede(!closing);
+
+  // Swipe the sheet down to dismiss it, as on iOS (phones only).
+  const onPointerDown = (e: RPointerEvent) => {
+    if (!phone() || (e.target as HTMLElement).closest('button, a')) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    drag.current = { y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0 };
+    if (sheet.current) sheet.current.style.transition = 'none';
+  };
+  const onPointerMove = (e: RPointerEvent) => {
+    const d = drag.current;
+    if (!d || !sheet.current) return;
+    const dt = Math.max(1, e.timeStamp - d.t);
+    d.v = (e.clientY - d.y) / dt;
+    d.y = e.clientY;
+    d.t = e.timeStamp;
+    const dy = e.clientY - d.y0;
+    // Rubber-band when pulled up past the resting position.
+    const shown = dy >= 0 ? dy : -Math.sqrt(-dy) * 2;
+    sheet.current.style.transform = `translateY(${shown}px)`;
+  };
+  const onPointerUp = () => {
+    const d = drag.current;
+    drag.current = null;
+    const el = sheet.current;
+    if (!d || !el) return;
+    const dy = d.y - d.y0;
+    if (dy > 140 || (dy > 24 && d.v > 0.45)) {
+      el.style.transition = '';
+      close();
+    } else {
+      el.style.transition = 'transform var(--dur-smooth) var(--spring-smooth)';
+      el.style.transform = '';
+    }
+  };
+
+  return createPortal(
+    <div className={`overlay ${closing ? 'closing' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && close()}>
+      <aside className="drawer" role="dialog" aria-modal="true" ref={sheet}>
+        <div className="drawer-head" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
+          <span className="grabber" aria-hidden />
           <div className="grow">{title}</div>
-          <CloseButton onClick={onClose} />
+          <CloseButton onClick={close} />
         </div>
         <div className="drawer-body">{children}</div>
       </aside>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
 export function Modal({ title, onClose, children }: { title: ReactNode; onClose: () => void; children: ReactNode }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-  return (
-    <div className="modal-wrap" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+  const { closing, close } = useExit(onClose, 220);
+  useEscape(close);
+  return createPortal(
+    <div className={`modal-wrap ${closing ? 'closing' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div className="modal" role="dialog" aria-modal="true">
         <div className="card-head">
           <h2>{title}</h2>
-          <CloseButton onClick={onClose} />
+          <CloseButton onClick={close} />
         </div>
         <div className="card-body">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

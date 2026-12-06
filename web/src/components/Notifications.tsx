@@ -1,10 +1,12 @@
 // The push-notification experience: incoming notifications pop up as cards with action
 // buttons (Shop it / Accept now / Counter), and the bell keeps the history.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { AppNotification } from '../../../server/domain/types.ts';
 import { api, useApi } from '../lib/api.ts';
-import { CloseButton, Icon } from './ui.tsx';
+import { CloseButton, Icon, NumericText } from './ui.tsx';
+import { reducedMotion, useExit } from '../lib/motion.ts';
 import { ago } from '../lib/format.ts';
 import { onNotification, serverNow } from '../lib/live.ts';
 import { go } from '../lib/router.ts';
@@ -77,11 +79,31 @@ function openTarget(n: AppNotification) {
   }
 }
 
+const LEAVE_MS = 520;
+
+/** Reserves a banner's height so neighbours glide when it arrives or leaves. */
+function BannerSlot({ leaving, children }: { leaving?: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const banner = el?.firstElementChild as HTMLElement | null;
+    if (el && banner) el.style.setProperty('--h', `${banner.offsetHeight}px`);
+  });
+  return (
+    <div ref={ref} className={`toast-slot ${leaving ? 'leaving' : ''}`}>
+      {children}
+    </div>
+  );
+}
+
 export function Toasts() {
-  const [toasts, setToasts] = useState<AppNotification[]>([]);
+  const [toasts, setToasts] = useState<Array<AppNotification & { leaving?: boolean }>>([]);
   const { busy, result, act } = useNotificationAction();
 
-  const dismiss = useCallback((id: number) => setToasts((ts) => ts.filter((t) => t.id !== id)), []);
+  const dismiss = useCallback((id: number) => {
+    setToasts((ts) => ts.map((t) => (t.id === id ? { ...t, leaving: true } : t)));
+    setTimeout(() => setToasts((ts) => ts.filter((t) => t.id !== id)), reducedMotion() ? 0 : LEAVE_MS);
+  }, []);
 
   useEffect(
     () =>
@@ -103,7 +125,8 @@ export function Toasts() {
   return (
     <div className="toasts" aria-live="polite">
       {toasts.map((n) => (
-        <div key={n.id} className={`toast ${TONE[n.kind] ?? ''}`} onClick={() => openTarget(n)} style={{ cursor: 'pointer' }}>
+        <BannerSlot key={n.id} leaving={n.leaving}>
+        <div className={`toast ${TONE[n.kind] ?? ''}`} onClick={() => openTarget(n)} style={{ cursor: 'pointer' }}>
           <img className="app-icon" src="/icon.svg" alt="" />
           <div style={{ minWidth: 0 }}>
           <div className="row top between">
@@ -123,6 +146,7 @@ export function Toasts() {
           {result?.id === n.id && <div className={`tiny ${result.ok ? 'good' : 'bad'}`} style={{ marginTop: 6 }}>{result.text}</div>}
           </div>
         </div>
+        </BannerSlot>
       ))}
       {result && !toasts.some((t) => t.id === result.id) && (
         <ResultToast key={`${result.id}-${result.text}`} text={result.text} ok={result.ok} />
@@ -132,44 +156,67 @@ export function Toasts() {
 }
 
 function ResultToast({ text, ok }: { text: string; ok: boolean }) {
-  const [show, setShow] = useState(true);
+  const [phase, setPhase] = useState<'shown' | 'leaving' | 'gone'>('shown');
   useEffect(() => {
-    const t = setTimeout(() => setShow(false), 4000);
-    return () => clearTimeout(t);
+    const a = setTimeout(() => setPhase('leaving'), 4000);
+    const b = setTimeout(() => setPhase('gone'), 4000 + (reducedMotion() ? 0 : LEAVE_MS));
+    return () => {
+      clearTimeout(a);
+      clearTimeout(b);
+    };
   }, []);
-  if (!show) return null;
+  if (phase === 'gone') return null;
   return (
-    <div className={`toast ${ok ? 'good' : 'bad'}`}>
-      <img className="app-icon" src="/icon.svg" alt="" />
-      <div className={`t-title ${ok ? '' : 'bad'}`} style={{ alignSelf: 'center' }}>{text}</div>
-    </div>
+    <BannerSlot leaving={phase === 'leaving'}>
+      <div className={`toast ${ok ? 'good' : 'bad'}`}>
+        <img className="app-icon" src="/icon.svg" alt="" />
+        <div className={`t-title ${ok ? '' : 'bad'}`} style={{ alignSelf: 'center' }}>{text}</div>
+      </div>
+    </BannerSlot>
   );
 }
 
 export function Bell() {
   const [open, setOpen] = useState(false);
+  const exit = useExit(() => setOpen(false), 180);
   const { data } = useApi<AppNotification[]>('/notifications');
   const { busy, result, act } = useNotificationAction();
   const unread = (data ?? []).filter((n) => !n.readAt).length;
   const now = serverNow();
 
+  // Ring the bell when something new arrives (not on first load).
+  const seen = useRef<number | null>(null);
+  const [ring, setRing] = useState(0);
+  useEffect(() => {
+    if (!data) return;
+    if (seen.current !== null && unread > seen.current) setRing((r) => r + 1);
+    seen.current = unread;
+  }, [data, unread]);
+
   const toggle = async () => {
     if (!open && 'Notification' in window && Notification.permission === 'default') {
       void Notification.requestPermission();
     }
-    setOpen((o) => !o);
+    if (open) exit.close();
+    else setOpen(true);
   };
 
   return (
     <>
       <button className="ghost icon bell" onClick={toggle} aria-label={`Notifications (${unread} unread)`}>
-        <Icon name="bell" size={20} />
-        {unread > 0 && <span className="n">{unread > 99 ? '99+' : unread}</span>}
+        <span key={ring} className={ring ? 'ring' : undefined} style={{ display: 'grid' }}>
+          <Icon name="bell" size={20} />
+        </span>
+        {unread > 0 && (
+          <span className="n">
+            <NumericText value={unread > 99 ? '99+' : String(unread)} />
+          </span>
+        )}
       </button>
       {open && (
         <>
-          <div style={{ position: 'fixed', inset: 0, zIndex: 54 }} onClick={() => setOpen(false)} />
-          <div className="panel">
+          <div style={{ position: 'fixed', inset: 0, zIndex: 54 }} onClick={exit.close} />
+          <div className={`panel ${exit.closing ? 'closing' : ''}`}>
             <div className="card-head">
               <h2>Notifications</h2>
               <button className="small ghost" disabled={unread === 0} onClick={() => api('/notifications/read-all', { body: {} })}>
@@ -183,7 +230,7 @@ export function Bell() {
                 className={`notif ${n.readAt ? '' : 'unread'} ${n.resolvedAt ? 'resolved' : ''}`}
                 onClick={() => {
                   if (!n.readAt) void api(`/notifications/${n.id}/read`, { body: {} });
-                  setOpen(false);
+                  exit.close();
                   openTarget(n);
                 }}
                 style={{ cursor: 'pointer' }}

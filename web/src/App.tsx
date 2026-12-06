@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Bell, Toasts } from './components/Notifications.tsx';
-import { Icon } from './components/ui.tsx';
+import { Icon, NumericText } from './components/ui.tsx';
 import type { IconName } from './components/ui.tsx';
 import { useApi } from './lib/api.ts';
 import { clockSpeed, useConnected, useServerNow } from './lib/live.ts';
@@ -59,7 +59,11 @@ export function App() {
     <a key={n.path} href={`#/${n.path}`} className={`nav-link ${activeKey === n.path ? 'active' : ''}`} aria-current={activeKey === n.path ? 'page' : undefined}>
       <Icon name={n.icon} />
       {n.label}
-      {!!badge(n.path) && <span className="count">{badge(n.path)}</span>}
+      {!!badge(n.path) && (
+        <span className="count">
+          <NumericText value={String(badge(n.path))} />
+        </span>
+      )}
     </a>
   );
 

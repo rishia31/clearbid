@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Empty, ErrorLine, Field, Loading, MoneyInput, PlatformTag, StatusBadge } from '../components/ui.tsx';
+import { Empty, ErrorLine, Field, Loading, MoneyInput, PlatformTag, Segmented, StatusBadge } from '../components/ui.tsx';
 import { api, useAction, useApi } from '../lib/api.ts';
 import { dollars, duration } from '../lib/format.ts';
 import { useServerNow } from '../lib/live.ts';
@@ -46,13 +46,12 @@ export function Simulator() {
       <div className="grid cols-2">
         <section className="card card-pad stack">
           <h2>Time</h2>
-          <div className="seg">
-            {SPEEDS.map((x) => (
-              <button key={x} className={s.speed === x ? 'on' : ''} onClick={() => act.run(() => api('/sim/speed', { body: { speed: x } }))}>
-                {x}×
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Speed"
+            value={s.speed}
+            onChange={(x) => act.run(() => api('/sim/speed', { body: { speed: x } }))}
+            options={SPEEDS.map((x) => ({ value: x, label: `${x}×` }))}
+          />
           <div className="small muted">
             One real second is {duration(1000 * s.speed)} of marketplace time. A 6 h window takes {duration((6 * 3600_000) / s.speed)} of real time.
           </div>

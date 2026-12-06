@@ -12,7 +12,7 @@ export function WindowCard({ w, now }: { w: WindowWithDetail; now: number }) {
     <div className="card window-card">
       <div className="row between top" style={{ gap: 16 }}>
         <div className="grow">
-          <a href={`#/items/${w.itemId}`} className="strong" style={{ color: 'var(--text)', fontSize: 16, letterSpacing: '-0.015em' }}>
+          <a href={`#/items/${w.itemId}`} className="strong" style={{ color: 'var(--text)', fontSize: 16, letterSpacing: '-0.01em' }}>
             {w.item?.title ?? `Item ${w.itemId}`}
           </a>
           {offer && (
